@@ -1,0 +1,64 @@
+# MUDDFormer-Medium (~414M params / Paper Table 2: 405M & jax/MaxText/exp.py MUDDLlama2Medium; ~7.08B tokens)
+#
+# Train MUDDFormer-Medium on 8xA800-80GB:
+#   torchrun --standalone --nproc_per_node=8 pytorch/train_mudd.py --config pytorch/configs/muddformer_medium.yml
+# Optional PrePostDANorm variant (matches `jax/MaxText/exp.py` `MUDDLlama2Medium`):
+#   torchrun --standalone --nproc_per_node=8 pytorch/train_mudd.py --config pytorch/configs/muddformer_medium.yml --prepostnorm
+# Train matched Transformer++-Medium baseline:
+#   torchrun --standalone --nproc_per_node=8 pytorch/train_mudd.py --config pytorch/configs/muddformer_medium.yml --no-mudd \
+#     --out-dir pytorch/runs/transformerpp_medium_7b_seq2048_b256
+
+# Model architecture (D = 16 * 64 = 1024, L = 24)
+preset: "medium"
+mudd_enabled: true
+vocab_size: 50432
+dim: 1024
+num_layers: 24
+num_heads: 16
+head_dim: 64
+intermediate_size: 2816
+use_qk_norm: true
+dynamic_dense: true
+dense_type: "qkvr"
+sepln: true
+expand_last: true
+round64: true
+# Sparse MUDDFormer-k×p connectivity (Paper Section 3.5; default 1x1 = no dilation / full dense)
+dense_dilation: 1   # k: aggregate outputs from every k-th block (1 = no dilation, e.g. 2 for 2x2)
+dense_period: 1     # p: insert DA module after every p blocks (1 = after every block, e.g. 2 for 2x2)
+dynamic_mlp_dim: true
+mudd_prenorm: true
+mudd_postnorm: true
+init_method: "normal"
+init_std: 0.006
+
+# Runtime & memory optimization
+compile: true
+compile_mode: "default"
+grad_checkpoint: true
+dtype: "bfloat16"
+
+# Schedule & optimizer (~7.08B tokens = 13500 steps * 524,288 tok/step; 8 GPUs: 32 * 8 * 1 = 256)
+seq_len: 2048
+batch_size: 256
+micro_batch_size: 32
+grad_accum: 1
+steps: 13500
+lr: 3.0e-4
+min_lr_ratio: 0.1
+warmup_steps: 135
+weight_decay: 0.1
+beta1: 0.9
+beta2: 0.95
+grad_clip: 1.0
+seed: 42
+
+# Data, evaluation & checkpointing
+num_train_shards: 72
+log_every: 25
+eval_every: 500
+val_tokens: 2097152
+final_val_tokens: 10485760
+out_dir: "pytorch/runs/muddformer_medium_7b_seq2048_b256"
+save_ckpt: true
+verify_inference: true

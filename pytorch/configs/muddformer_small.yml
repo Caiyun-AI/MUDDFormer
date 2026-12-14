@@ -1,0 +1,62 @@
+# MUDDFormer-Small (~162.9M params; aligned with FineWeb 2B `T=4096, B=128, lr=1e-3, no QK-Norm` comparison)
+#
+# Train MUDDFormer-Small on 8xA800-80GB:
+#   torchrun --standalone --nproc_per_node=8 pytorch/train_mudd.py --config pytorch/configs/muddformer_small.yml
+# Train matched Transformer++-Small baseline:
+#   torchrun --standalone --nproc_per_node=8 pytorch/train_mudd.py --config pytorch/configs/muddformer_small.yml --no-mudd \
+#     --out-dir pytorch/runs/llama_small_2b_seq4096_b128_lr1e3
+
+# Model architecture (D = 12 * 64 = 768, L = 12; GPT-3 Small scaling law geometry)
+preset: "small"
+mudd_enabled: true
+vocab_size: 50304
+dim: 768
+num_layers: 12
+num_heads: 12
+head_dim: 64
+intermediate_size: 2048
+use_qk_norm: false
+dynamic_dense: true
+dense_type: "qkvr"
+sepln: true
+expand_last: true
+round64: true
+# Sparse MUDDFormer-k×p connectivity (Paper Section 3.5; default 1x1 = no dilation / full dense)
+dense_dilation: 1   # k: aggregate outputs from every k-th block (1 = no dilation, e.g. 2 for 2x2)
+dense_period: 1     # p: insert DA module after every p blocks (1 = after every block, e.g. 2 for 2x2)
+dynamic_mlp_dim: true
+mudd_prenorm: true
+mudd_postnorm: true
+init_method: "normal"
+init_std: 0.02
+
+# Runtime & memory optimization
+compile: true
+compile_mode: "default"
+grad_checkpoint: true
+dtype: "bfloat16"
+
+# Schedule & optimizer (2.0B tokens = 3815 steps * 524,288 tok/step; 8 GPUs: 16 * 8 * 1 = 128)
+seq_len: 4096
+batch_size: 128
+micro_batch_size: 16
+grad_accum: 1
+steps: 3815
+lr: 1.0e-3
+min_lr_ratio: 0.1
+warmup_steps: 75
+weight_decay: 0.1
+beta1: 0.9
+beta2: 0.95
+grad_clip: 1.0
+seed: 42
+
+# Data, evaluation & checkpointing
+num_train_shards: 20
+log_every: 25
+eval_every: 250
+val_tokens: 2097152
+final_val_tokens: 10485760
+out_dir: "pytorch/runs/muddformer_small_2b_seq4096_b128_lr1e3"
+save_ckpt: true
+verify_inference: true

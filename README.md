@@ -20,6 +20,6 @@ In practice, we train MUDDFormer on TPU for efficiency and then infer on GPU for
 
 ## PyTorch
 
-- The source code is in the `pytorch/` folder, supporting accelerated inference with *torch.compile*.
+- The source code is in the `pytorch/` folder, supporting multi-GPU DDP pretraining with fused Triton kernels (`torch.compile` + FineWeb10B configs for `small` / `medium` / `large` / `xl` / `2.8b` / DeepNarrow and sparse `k×p`) as well as accelerated inference with *torch.compile*.
 - We also uploaded pretrained [MUDDFormer-2.8B](https://huggingface.co/Caiyun-AI/MUDDFormer-2.8B), [MUDDPythia-1.4B](https://huggingface.co/Caiyun-AI/MUDDPythia-1.4B) and [MUDDPythia-2.8B](https://huggingface.co/Caiyun-AI/MUDDPythia-2.8B) to Huggingface🤗. 
 - Please refer to `pytorch/README.md` for details.

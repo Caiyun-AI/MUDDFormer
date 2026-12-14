@@ -169,3 +169,7 @@ cython_debug/
 
 # PyPI configuration file
 .pypirc
+
+# Local PyTorch training outputs & downloaded datasets
+pytorch/runs/
+pytorch/data/
