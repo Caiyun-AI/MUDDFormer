@@ -32,7 +32,7 @@ def _build_base_config(
     intermediate_size: int,
     block_size: int = 2048,
     use_qk_norm: bool = True,
-    mudd_prenorm: bool = True,
+    mudd_prenorm: bool = False,
     mudd_postnorm: bool = True,
     initializer_range: float = 0.006,
     **overrides,
@@ -148,7 +148,7 @@ def build_mudd_large_deep_config(mudd_enabled: bool = True, **overrides) -> MUDD
         n_layer=overrides.pop("n_layer", 34),
         n_head=overrides.pop("n_head", 20),
         intermediate_size=overrides.pop("intermediate_size", 3456),
-        mudd_prenorm=overrides.pop("mudd_prenorm", True),
+        mudd_prenorm=overrides.pop("mudd_prenorm", False),
         mudd_postnorm=overrides.pop("mudd_postnorm", True),
         initializer_range=overrides.pop("initializer_range", 0.006),
         **overrides,
@@ -156,7 +156,7 @@ def build_mudd_large_deep_config(mudd_enabled: bool = True, **overrides) -> MUDD
 
 
 def build_mudd_xl_deep_config(mudd_enabled: bool = True, **overrides) -> MUDDFormerConfig:
-    """MUDDFormer-XL-DeepNarrow (~1.35B / Paper Table 2 1.34B, D=1536, L=42, n=24, d=64, PrePostDANorm)."""
+    """MUDDFormer-XL-DeepNarrow (~1.35B / Paper Table 2 1.34B, D=1536, L=42, n=24, d=64)."""
     return _build_base_config(
         mudd_enabled=mudd_enabled,
         vocab_size=overrides.pop("vocab_size", 50432),
@@ -164,7 +164,7 @@ def build_mudd_xl_deep_config(mudd_enabled: bool = True, **overrides) -> MUDDFor
         n_layer=overrides.pop("n_layer", 42),
         n_head=overrides.pop("n_head", 24),
         intermediate_size=overrides.pop("intermediate_size", 4096),
-        mudd_prenorm=overrides.pop("mudd_prenorm", True),
+        mudd_prenorm=overrides.pop("mudd_prenorm", False),
         mudd_postnorm=overrides.pop("mudd_postnorm", True),
         initializer_range=overrides.pop("initializer_range", 0.006),
         **overrides,

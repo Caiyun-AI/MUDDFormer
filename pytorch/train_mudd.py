@@ -295,7 +295,7 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
         choices=["normal", "xavier_normal"],
         help="Non-DA weight init: 'normal' (JAX NormalInitializer(0.006)) or 'xavier_normal' (Paper Section 3)",
     )
-    p.add_argument("--init-std", type=float, default=0.0, help="Override initializer_range when init_method='normal' (0 = use preset 0.006)")
+    p.add_argument("--init-std", type=float, default=0.0, help="Override initializer_range when init_method='normal' (0 = use preset default: 0.02 for small, 0.006 for medium+)")
 
     # Data (FineWeb10B from modded-nanogpt)
     p.add_argument("--data-dir", type=str, default=os.path.join(PYTORCH_ROOT, "data", "fineweb10B"))
@@ -567,10 +567,10 @@ def main(argv: Optional[List[str]] = None) -> Dict:
                 else ""
             )
         )
-        if config.dense and not (config.mudd_prenorm and config.mudd_postnorm):
+        if config.dense and not config.mudd_postnorm:
             log_print(
-                f"[WARNING] PrePostDANorm is disabled (mudd_prenorm={config.mudd_prenorm}, "
-                f"mudd_postnorm={config.mudd_postnorm}); training without PrePostDANorm may be unstable."
+                f"[WARNING] mudd_postnorm is disabled (mudd_prenorm={config.mudd_prenorm}, "
+                f"mudd_postnorm={config.mudd_postnorm}); training without post-DA norm may be less stable at depth."
             )
         log_print(
             f"Schedule: steps={args.steps}, global_bs={args.batch_size}, micro_bs={args.micro_batch_size}, "

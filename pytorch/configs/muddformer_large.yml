@@ -25,7 +25,7 @@ round64: true
 dense_dilation: 1   # k: aggregate outputs from every k-th block (1 = no dilation, e.g. 2 for 2x2)
 dense_period: 1     # p: insert DA module after every p blocks (1 = after every block, e.g. 2 for 2x2)
 dynamic_mlp_dim: true
-mudd_prenorm: true
+mudd_prenorm: false
 mudd_postnorm: true
 init_method: "normal"
 init_std: 0.006
@@ -36,11 +36,11 @@ compile_mode: "default"
 grad_checkpoint: true
 dtype: "bfloat16"
 
-# Schedule & optimizer (~15.0B tokens = 28610 steps * 524,288 tok/step; 8 GPUs: 16 * 8 * 2 = 256)
+# Schedule & optimizer (~15.0B tokens = 28610 steps * 524,288 tok/step; 8 GPUs: 32 * 8 * 1 = 256)
 seq_len: 2048
 batch_size: 256
-micro_batch_size: 16
-grad_accum: 2
+micro_batch_size: 32
+grad_accum: 1
 steps: 28610
 lr: 2.5e-4
 min_lr_ratio: 0.1

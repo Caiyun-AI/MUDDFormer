@@ -64,9 +64,9 @@ torchrun --standalone --nproc_per_node=8 pytorch/train_mudd.py \
   --config pytorch/configs/muddformer_small.yml --dense-dilation 2 --dense-period 2 \
   --out-dir pytorch/runs/muddformer_small_2x2_2b_seq4096_b128
 
-# Optional: disable PrePostDANorm (prints a stability warning; default is enabled on all MUDD presets & YAMLs):
+# Optional: enable pre-DA norm as well (default across all presets & YAMLs is `mudd_prenorm=False, mudd_postnorm=True`):
 torchrun --standalone --nproc_per_node=8 pytorch/train_mudd.py \
-  --config pytorch/configs/muddformer_medium.yml --no-mudd-prenorm --no-mudd-postnorm
+  --config pytorch/configs/muddformer_medium.yml --mudd-prenorm --mudd-postnorm
 
 # Plot comparison curves (by tokens, step, or wall-clock time):
 python pytorch/plot_curves.py \
@@ -83,20 +83,20 @@ After training completes, `--verify-inference` (enabled by default) converts the
 
 ### 8×A800 Training Throughput & FineWeb 2B-Token Results
 
-Measured on `8×A800-80GB` (`torchrun --nproc_per_node=8`, `524,288 tok/step`, `--compile`, `--grad-checkpoint`, BF16, PrePostDANorm enabled) with fused Triton MUDD kernels (`training/triton_ops.py`). Throughput and Peak Mem are reported relative to the matched Llama / Transformer++ baseline (`100%`):
+Measured on `8×A800-80GB` (`torchrun --nproc_per_node=8`, `524,288 tok/step` at maximum per-GPU `micro_batch_size` without OOM: `Small` `4096×128` `grad_accum=1`, `Medium–XL` `2048×256` `grad_accum=1`, `2.8B` `2048×256` `mbs=8, grad_accum=4`; `--compile`, `--grad-checkpoint`, BF16, PrePostDANorm enabled) with fused Triton MUDD kernels (`training/triton_ops.py`). Throughput and Peak Mem are reported relative to the matched Llama / Transformer++ baseline (`100%`):
 
 | Model | Params | Connectivity (`k×p`) | Throughput (`vs. Llama`) | Peak Mem (`vs. Llama`) |
 | --- | ---: | :---: | ---: | ---: |
 | **MUDDFormer-Small** | 162.88M | `1×1` | **87.4%** | 108.2% |
 | **MUDDFormer-Small** (`2×2`) | 162.54M | `2×2` | **94.6%** | 105.0% |
 | **MUDDFormer-Medium** | 414.10M | `1×1` | **83.2%** | 116.1% |
-| **MUDDFormer-Large** | 838.13M | `1×1` | **85.5%** | 115.3% |
-| **MUDDFormer-XL** | 1.445B | `1×1` | **88.1%** | 115.1% |
-| **MUDDFormer-2.8B** | 2.805B | `1×1` | **84.8%** | 105.1% |
+| **MUDDFormer-Large** | 838.13M | `1×1` | **85.5%** | 121.2% |
+| **MUDDFormer-XL** | 1.445B | `1×1` | **88.6%** | 123.2% |
+| **MUDDFormer-2.8B** | 2.805B | `1×1` | **84.3%** | 109.1% |
 
 *Tip — Sparse `MUDDFormer-k×p` connectivity:* Passing `--dense-dilation 2 --dense-period 2` (`2×2`, Paper Section 3.5) boosts `Small` throughput from **87.4% → 94.6%** (`105.0%` peak mem) while retaining most of the quality gain.
 
-**FineWeb 2B-token validation (`Small`, `T=4096, B=128, lr=1e-3, no QK-Norm`, 10.49M full val):** **MUDDFormer-Small (`1×1`)** achieves **3.3271** val loss / **27.86** PPL (**−0.1440** loss vs. Transformer++-Small **3.4711** / **32.17**; `KL = 1.75e-4` against cached prefill + decode). Switching to sparse **`2×2`** reaches **3.3608** val loss / **28.81** PPL (**−0.1103** vs. Transformer++, retaining **76.6%** of `1×1`'s gain) while matching **94.6%** of Transformer++ throughput:
+**FineWeb 2B-token validation (`Small`, `T=4096, B=128, lr=1e-3, init_std=0.02, no QK-Norm`, 10.49M full val):** With the default `mudd_prenorm=False, mudd_postnorm=True` recipe (`muddformer_small.yml`), **MUDDFormer-Small (`1×1`)** achieves **3.3533** val loss / **28.60** PPL (**−0.1178** loss vs. Transformer++-Small **3.4711** / **32.17**; `KL = 1.66e-4` against pure HF forward and `2.09e-4` against cached prefill + decode). Sparse **`2×2`** (`--dense-dilation 2 --dense-period 2`) reaches **3.3904** val loss / **29.68** PPL (**−0.0807** vs. Transformer++, retaining **68.5%** of `1×1`'s gain; `KL = 1.65e-4` / `2.16e-4`) while matching **94.6%** of Transformer++ throughput:
 
 ![Transformer++-Small vs MUDDFormer-Small 2x2 vs MUDDFormer-Small 1x1 Training & Validation Loss on 2B FineWeb Tokens (T=4096, B=128)](../assets/pytorch_train_small_2b.png)
 

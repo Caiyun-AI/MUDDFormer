@@ -226,12 +226,13 @@ class MUDDFormer(PreTrainedModel):
                 module.w2.weight.data.zero_()
         elif isinstance(module, MUDDFormer):
             if module.dense_bs is not None:
-                use_prepost = module.mudd_prenorm and module.mudd_postnorm
                 for p in module.dense_bs:
                     if not _skip(p):
                         p.data.zero_()
-                        if not use_prepost:
-                            # Identity residual prior at init: a_{i, i} = 1, others = 0
+                        if not module.mudd_postnorm:
+                            # Identity residual prior at init: a_{i, i} = 1, others = 0.
+                            # When `mudd_postnorm=True`, `y + DA(...)` already provides the identity residual,
+                            # so `dense_bs` must be initialized to 0 regardless of `mudd_prenorm`.
                             p.data[:, -1] = 1.0
             if module.mudd_postnorm:
                 for post_norm in module.mudd_postnorms:

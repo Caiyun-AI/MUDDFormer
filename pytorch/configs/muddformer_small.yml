@@ -25,7 +25,7 @@ round64: true
 dense_dilation: 1   # k: aggregate outputs from every k-th block (1 = no dilation, e.g. 2 for 2x2)
 dense_period: 1     # p: insert DA module after every p blocks (1 = after every block, e.g. 2 for 2x2)
 dynamic_mlp_dim: true
-mudd_prenorm: true
+mudd_prenorm: false
 mudd_postnorm: true
 init_method: "normal"
 init_std: 0.02
