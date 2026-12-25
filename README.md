@@ -11,6 +11,7 @@ This repository contains the code in both PyTorch and Jax for our paper.
 
 - **[2026-12-25]** Added R-stream residual shortcut (`y_res + DA_R(...)`, zero-init bias on R) when `mudd_prenorm=True, mudd_postnorm=False`, and updated default Pre/Post-DANorm settings in the PyTorch training configs.
 - **[2026-12-14]** Added PyTorch multi-GPU DDP pretraining with fused Triton MUDD kernels, standalone YAML configs, and sparse `MUDDFormer-k×p` support. See [`pytorch/README.md`](pytorch/README.md) for details.
+- **[2025-02-12]** Initial release: Jax training code (MaxText), PyTorch inference code, and pretrained Hugging Face checkpoints (`MUDDFormer-2.8B`, `MUDDPythia-1.4B/2.8B`).
 
 ## About
 
