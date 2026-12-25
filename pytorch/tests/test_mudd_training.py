@@ -39,9 +39,14 @@ class MUDDTrainingTest(unittest.TestCase):
 
     def test_paper_aligned_initialization_and_wd_mask(self):
         """Verify Paper Section 3 initialization (W1 ~ N(0, 1/D), W2 = 0, a_{ii} = 1 or PrePostDANorm) & WD mask."""
-        # 1. Standard MUDDFormer without PrePostDANorm (`small` uses `init_std=0.02`; `medium+` use `0.006`)
+        # 1. Plain MUDDFormer without PreDANorm/PostDANorm (`small` uses `init_std=0.02`; `medium+` use `0.006`)
         cfg = build_preset_config(
-            "small", mudd_enabled=True, vocab_size=512, n_layer=4, mudd_prenorm=False, mudd_postnorm=False
+            "small",
+            mudd_enabled=True,
+            vocab_size=512,
+            n_layer=4,
+            mudd_prenorm=False,
+            mudd_postnorm=False,
         )
         self.assertEqual(cfg.init_method, "normal")
         self.assertAlmostEqual(cfg.initializer_range, 0.02, places=6)
@@ -63,8 +68,25 @@ class MUDDTrainingTest(unittest.TestCase):
         self.assertEqual(model_xav.dynamic_dense[0].w2.weight.abs().max().item(), 0.0)
         self.assertAlmostEqual(model_xav.dynamic_dense[0].w1.weight.std().item(), cfg_xav.dim ** -0.5, delta=0.01)
 
-        # 2. Default Post-only MUDDFormer (`mudd_prenorm=False, mudd_postnorm=True` on all MUDD presets)
-        cfg_po = build_preset_config("small", mudd_enabled=True, vocab_size=512, n_layer=4)
+        # 2. Default PreDANorm-only MUDDFormer on `small` (`mudd_prenorm=True, mudd_postnorm=False`):
+        # Q/K/V init identity (1.0 on latest), R stream & terminal C=1 readout use `y_res + agg[-1]` with init 0.0
+        cfg_rskip = build_preset_config("small", mudd_enabled=True, vocab_size=512, n_layer=4)
+        self.assertTrue(cfg_rskip.mudd_prenorm)
+        self.assertFalse(cfg_rskip.mudd_postnorm)
+        model_rskip = MUDDFormer(cfg_rskip)
+        self.assertFalse(hasattr(model_rskip, "mudd_postnorms"))
+        self.assertTrue(torch.allclose(model_rskip.mudd_prenorm_embed.weight, torch.ones(cfg_rskip.dim)))
+        for lidx in range(cfg_rskip.n_layer):
+            bs = model_rskip.dense_bs[lidx]
+            self.assertEqual(bs[-1].abs().max().item(), 0.0)
+            if lidx < cfg_rskip.n_layer - 1:
+                self.assertEqual(bs[:-1, :-1].abs().max().item(), 0.0)
+                self.assertTrue(torch.allclose(bs[:-1, -1], torch.ones_like(bs[:-1, -1])))
+
+        # 2b. Optional Post-only MUDDFormer (`mudd_prenorm=False, mudd_postnorm=True`)
+        cfg_po = build_preset_config(
+            "small", mudd_enabled=True, vocab_size=512, n_layer=4, mudd_prenorm=False, mudd_postnorm=True
+        )
         self.assertFalse(cfg_po.mudd_prenorm)
         self.assertTrue(cfg_po.mudd_postnorm)
         model_po = MUDDFormer(cfg_po)
@@ -72,7 +94,7 @@ class MUDDTrainingTest(unittest.TestCase):
             self.assertEqual(model_po.dense_bs[lidx].abs().max().item(), 0.0)
             self.assertTrue(torch.allclose(model_po.mudd_postnorms[lidx].weight, torch.full((cfg_po.dim,), 1e-3)))
 
-        # 2b. Optional PrePostDANorm (`mudd_prenorm=True, mudd_postnorm=True`)
+        # 2c. Optional PrePostDANorm (`mudd_prenorm=True, mudd_postnorm=True`)
         cfg_pp = build_preset_config(
             "small", mudd_enabled=True, vocab_size=512, n_layer=4, mudd_prenorm=True, mudd_postnorm=True
         )
@@ -155,6 +177,17 @@ class MUDDTrainingTest(unittest.TestCase):
                     "small", mudd_enabled=True, vocab_size=1024, n_layer=4, mudd_prenorm=False, mudd_postnorm=True
                 ),
             ),
+            (
+                "mudd_preonly_rskip",
+                build_preset_config(
+                    "small",
+                    mudd_enabled=True,
+                    vocab_size=1024,
+                    n_layer=4,
+                    mudd_prenorm=True,
+                    mudd_postnorm=False,
+                ),
+            ),
             ("transformerpp", build_preset_config("small", mudd_enabled=False, vocab_size=1024, n_layer=4)),
         ]
 
@@ -221,6 +254,17 @@ class MUDDTrainingTest(unittest.TestCase):
                 "mudd_prepost",
                 build_preset_config(
                     "small", mudd_enabled=True, vocab_size=512, n_layer=4, mudd_prenorm=True, mudd_postnorm=True
+                ),
+            ),
+            (
+                "mudd_preonly_rskip",
+                build_preset_config(
+                    "small",
+                    mudd_enabled=True,
+                    vocab_size=512,
+                    n_layer=4,
+                    mudd_prenorm=True,
+                    mudd_postnorm=False,
                 ),
             ),
             ("transformerpp", build_preset_config("small", mudd_enabled=False, vocab_size=512, n_layer=4)),
@@ -425,12 +469,18 @@ class MUDDTrainingTest(unittest.TestCase):
             "--config", os.path.join(cfg_dir, "muddformer_medium.yml"),
             "--dense-dilation", "2", "--dense-period", "2", "--steps", "10",
         ])
-        self.assertFalse(args_pp.mudd_prenorm)
+        self.assertTrue(args_pp.mudd_prenorm)
         self.assertTrue(args_pp.mudd_postnorm)
         self.assertEqual((args_pp.dense_dilation, args_pp.dense_period, args_pp.steps), (2, 2, 10))
         cfg_pp = build_model_config_from_args(args_pp)
         self.assertEqual((cfg_pp.dense_dilation, cfg_pp.dense_period), (2, 2))
         self.assertAlmostEqual(cfg_pp.initializer_range, 0.006, places=6)
+
+        args_small = parse_args(["--config", os.path.join(cfg_dir, "muddformer_small.yml")])
+        cfg_small = build_model_config_from_args(args_small)
+        self.assertTrue(cfg_small.mudd_prenorm)
+        self.assertFalse(cfg_small.mudd_postnorm)
+        self.assertAlmostEqual(cfg_small.initializer_range, 0.02, places=6)
 
     def test_sparse_dilation_and_period_variants(self):
         """Verify Paper Section 3.5 `MUDDFormer-k×p` (`1x1`, `2x2`, `2x1`, `1x2`, odd layers) fwd+bwd parity."""

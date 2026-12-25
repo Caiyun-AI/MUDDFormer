@@ -64,9 +64,9 @@ torchrun --standalone --nproc_per_node=8 pytorch/train_mudd.py \
   --config pytorch/configs/muddformer_small.yml --dense-dilation 2 --dense-period 2 \
   --out-dir pytorch/runs/muddformer_small_2x2_2b_seq4096_b128
 
-# Optional: enable pre-DA norm as well (default across all presets & YAMLs is `mudd_prenorm=False, mudd_postnorm=True`):
+# Optional: toggle PreDANorm / PostDANorm (`muddformer_small.yml` defaults to `prenorm=True, postnorm=False`, which adds an R-stream residual shortcut `y_res + DA_R`; `medium+` YAMLs default to `prenorm=True, postnorm=True`):
 torchrun --standalone --nproc_per_node=8 pytorch/train_mudd.py \
-  --config pytorch/configs/muddformer_medium.yml --mudd-prenorm --mudd-postnorm
+  --config pytorch/configs/muddformer_medium.yml --mudd-prenorm --no-mudd-postnorm
 
 # Plot comparison curves (by tokens, step, or wall-clock time):
 python pytorch/plot_curves.py \
@@ -96,7 +96,7 @@ Measured on `8×A800-80GB` (`torchrun --nproc_per_node=8`, `524,288 tok/step` at
 
 *Tip — Sparse `MUDDFormer-k×p` connectivity:* Passing `--dense-dilation 2 --dense-period 2` (`2×2`, Paper Section 3.5) boosts `Small` throughput from **87.4% → 94.6%** (`105.0%` peak mem) while retaining most of the quality gain.
 
-**FineWeb 2B-token validation (`Small`, `T=4096, B=128, lr=1e-3, init_std=0.02, no QK-Norm`, 10.49M full val):** With the default `mudd_prenorm=False, mudd_postnorm=True` recipe (`muddformer_small.yml`), **MUDDFormer-Small (`1×1`)** achieves **3.3533** val loss / **28.60** PPL (**−0.1178** loss vs. Transformer++-Small **3.4711** / **32.17**; `KL = 1.66e-4` against pure HF forward and `2.09e-4` against cached prefill + decode). Sparse **`2×2`** (`--dense-dilation 2 --dense-period 2`) reaches **3.3904** val loss / **29.68** PPL (**−0.0807** vs. Transformer++, retaining **68.5%** of `1×1`'s gain; `KL = 1.65e-4` / `2.16e-4`) while matching **94.6%** of Transformer++ throughput:
+**FineWeb 2B-token validation (`Small`, `T=4096, B=128, lr=1e-3, init_std=0.02, no QK-Norm`, 10.49M full val):** With the default `mudd_prenorm=True, mudd_postnorm=False` (`muddformer_small.yml`) recipe, **MUDDFormer-Small (`1×1`)** achieves **3.2865** val loss / **26.75** PPL (**−0.1846** loss vs. Transformer++-Small **3.4711** / **32.17**; `KL = 2.84e-4` against pure HF forward and `3.09e-4` against cached prefill + decode). Sparse **`2×2`** (`--dense-dilation 2 --dense-period 2`) reaches **3.3087** val loss / **27.35** PPL (**−0.1624** vs. Transformer++, retaining **88.0%** of `1×1`'s gain; `KL = 2.58e-4` / `3.18e-4`) while matching **94.6%** of Transformer++ throughput:
 
 ![Transformer++-Small vs MUDDFormer-Small 2x2 vs MUDDFormer-Small 1x1 Training & Validation Loss on 2B FineWeb Tokens (T=4096, B=128)](../assets/pytorch_train_small_2b.png)
 

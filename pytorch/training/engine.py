@@ -269,12 +269,17 @@ class FastTrainModel(nn.Module):
             agg = self._apply_postnorm(da_idx, y, agg)
 
         layer = self.layers[layer_idx]
+        apply_rskip = self.mudd_prenorm and not self.mudd_postnorm
         if qkv_gamma is not None:
             nqkv, xr = agg
+            if apply_rskip:
+                xr = y + xr
             return layer.forward_multiway_prenormed(nqkv, xr, cos, sin, b, t)
         if self.config.dense_type == "qkvr":
-            return layer.forward_multiway(agg[0], agg[1], agg[2], agg[3], cos, sin, b, t)
-        return layer.forward_single(agg[0], cos, sin, b, t)
+            xr = y + agg[3] if apply_rskip else agg[3]
+            return layer.forward_multiway(agg[0], agg[1], agg[2], xr, cos, sin, b, t)
+        xr = y + agg[0] if apply_rskip else agg[0]
+        return layer.forward_single(xr, cos, sin, b, t)
 
     def forward(self, input_ids: torch.Tensor) -> torch.Tensor:
         hf = self.hf_model
@@ -353,6 +358,8 @@ class FastTrainModel(nn.Module):
             )
             if self.mudd_postnorm:
                 out_agg = self._apply_postnorm(da_idx, y, out_agg)
+            elif self.mudd_prenorm:
+                out_agg = (y + out_agg[0]).unsqueeze(0)
             return hf.compute_logits(hf.norm(out_agg[0]).view(b, t, dim))
 
         # Path B: `grad_checkpoint=False` OR `checkpoint_da=False` (DA outside checkpoint -> no DA recompute)
@@ -425,15 +432,19 @@ class FastTrainModel(nn.Module):
             if self.mudd_postnorm and not postnorm_fused:
                 agg = self._apply_postnorm(da_idx, y, agg)
 
+            apply_rskip = self.mudd_prenorm and not self.mudd_postnorm
             if is_last_da:
-                out_flat = agg[0]
+                out_flat = y + agg[0] if apply_rskip else agg[0]
             elif qkv_gamma is not None:
-                cur_in = agg  # tuple `(nqkv, xr)`
+                nqkv, xr = agg  # tuple `(nqkv, xr)`
+                if apply_rskip:
+                    xr = y + xr
+                cur_in = (nqkv, xr)
                 cur_is_fused_qkv = True
             elif self.config.dense_type == "qkvr":
-                cur_in = agg  # `[4, N, D]`
+                cur_in = torch.stack((agg[0], agg[1], agg[2], y + agg[3]), dim=0) if apply_rskip else agg  # `[4, N, D]`
             else:
-                cur_in = agg[0]
+                cur_in = y + agg[0] if apply_rskip else agg[0]
 
         return hf.compute_logits(hf.norm(out_flat).view(b, t, dim))
 

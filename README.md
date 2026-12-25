@@ -7,6 +7,11 @@ This repository contains the code in both PyTorch and Jax for our paper.
 
 ![MUDDFormer](assets/MUDDFormer_arch.jpg "MUDDFormer")
 
+## Updates
+
+- **[2026-12-25]** Added R-stream residual shortcut (`y_res + DA_R(...)`, zero-init bias on R) when `mudd_prenorm=True, mudd_postnorm=False`, and updated default Pre/Post-DANorm settings in the PyTorch training configs.
+- **[2026-12-14]** Added PyTorch multi-GPU DDP pretraining with fused Triton MUDD kernels, standalone YAML configs, and sparse `MUDDFormer-k×p` support. See [`pytorch/README.md`](pytorch/README.md) for details.
+
 ## About
 
 We propose <strong>MU</strong>ltiway <strong>D</strong>ynamic <strong>D</strong>ense (<strong>MUDD</strong>) connections, a simple yet effective method to address the limitations of residual connections and enhance cross-layer information flow in Transformers. Unlike existing dense connection approaches with static and shared connection weights, MUDD generates connection weights dynamically depending on hidden states at each sequence position and for each decoupled input stream (the query, key, value or residual) of a Transformer block. MUDD connections can be seamlessly integrated into any Transformer architecture to create MUDDFormer. Extensive experiments show that MUDDFormer significantly outperforms Transformers across various model architectures and scales in language modeling, achieving performance of Transformers trained with 1.8x--2.4x compute. Notably, MUDDPythia-2.8B matches Pythia-6.9B in pretraining ppl and downstream tasks and even rivals Pythia-12B in five-shot settings, while adding only 0.23% parameters and 0.4% computation.

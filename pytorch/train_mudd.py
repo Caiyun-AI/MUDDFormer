@@ -253,7 +253,7 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     )
     p.add_argument("--dynamic-mlp-dim", action=argparse.BooleanOptionalAction, default=None, help="Depth-scaled FFN re-allocation (default: True for MUDD, False for --no-mudd)")
     p.add_argument("--qk-norm", dest="use_qk_norm", action=argparse.BooleanOptionalAction, default=None, help="Enable RMSNorm on Q and K heads")
-    p.add_argument("--mudd-prenorm", action=argparse.BooleanOptionalAction, default=None, help="Enable PreDANorm (Paper Eq. 10)")
+    p.add_argument("--mudd-prenorm", action=argparse.BooleanOptionalAction, default=None, help="Enable PreDANorm (Paper Eq. 10; with --no-mudd-postnorm, adds R-stream shortcut y_res + DA_R)")
     p.add_argument("--mudd-postnorm", action=argparse.BooleanOptionalAction, default=None, help="Enable PostDANorm with 1e-3 scale init + residual (Paper Eq. 10)")
     p.add_argument("--prepostnorm", action="store_true", default=False, help="Shorthand for --mudd-prenorm --mudd-postnorm (DeepNarrow / MUDDLlama2Medium)")
 
@@ -567,7 +567,7 @@ def main(argv: Optional[List[str]] = None) -> Dict:
                 else ""
             )
         )
-        if config.dense and not config.mudd_postnorm:
+        if config.dense and not config.mudd_postnorm and not config.mudd_prenorm:
             log_print(
                 f"[WARNING] mudd_postnorm is disabled (mudd_prenorm={config.mudd_prenorm}, "
                 f"mudd_postnorm={config.mudd_postnorm}); training without post-DA norm may be less stable at depth."

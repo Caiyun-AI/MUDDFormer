@@ -234,6 +234,10 @@ class MUDDFormer(PreTrainedModel):
                             # When `mudd_postnorm=True`, `y + DA(...)` already provides the identity residual,
                             # so `dense_bs` must be initialized to 0 regardless of `mudd_prenorm`.
                             p.data[:, -1] = 1.0
+                            if module.mudd_prenorm:
+                                # PreDANorm without PostDANorm: R stream (last way, index -1; also terminal C=1
+                                # readout) uses additive residual shortcut `y_res + agg[-1]`, so init static[R] = 0.
+                                p.data[-1].zero_()
             if module.mudd_postnorm:
                 for post_norm in module.mudd_postnorms:
                     if not _skip(post_norm.weight):
@@ -408,6 +412,12 @@ class MUDDFormer(PreTrainedModel):
                     post_norm = self.mudd_postnorms[da_idx]
                     agg = tuple(
                         y_res + (post_norm(agg[cidx]) if cidx == C_cur - 1 else agg[cidx])
+                        for cidx in range(C_cur)
+                    )
+                elif self.mudd_prenorm:
+                    # PreDANorm without PostDANorm: add unnormalized residual shortcut `y_res + agg[-1]` on R stream.
+                    agg = tuple(
+                        (y_res + agg[cidx]) if cidx == C_cur - 1 else agg[cidx]
                         for cidx in range(C_cur)
                     )
 
